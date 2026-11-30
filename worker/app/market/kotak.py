@@ -141,9 +141,11 @@ def parse_cash_master(csv_text: str, symbols: set[str]) -> dict[str, str]:
 
 def parse_fo_master(csv_text: str, symbols: set[str]) -> dict[str, FnoInstrument]:
     """nse_fo scrip master -> monthly stock-option expiries and lot size per symbol. Only the
-    LAST expiry of each month is kept: we trade monthly stock options only."""
+    LAST expiry of each month is kept: we trade monthly stock options only. The lot size is the
+    one of the NEAREST monthly contract: after an NSE lot revision the far months carry the new
+    lot while the near month keeps the old one, and the file order is arbitrary."""
     exp: dict[str, set[date]] = {}
-    lots: dict[str, int] = {}
+    lots: dict[tuple[str, date], int] = {}
     for r in _rows(csv_text):
         sym = r.get("pSymbolName", "")
         if sym not in symbols or r.get("pOptionType") not in ("CE", "PE"):
@@ -154,13 +156,17 @@ def parse_fo_master(csv_text: str, symbols: set[str]) -> dict[str, FnoInstrument
         exp.setdefault(sym, set()).add(d)
         lot = _int(r.get("lLotSize"))
         if lot:
-            lots[sym] = lot
+            lots[(sym, d)] = lot
     out: dict[str, FnoInstrument] = {}
     for sym, dates in exp.items():
         monthly: dict[tuple[int, int], date] = {}
         for d in dates:
             monthly[(d.year, d.month)] = max(monthly.get((d.year, d.month), d), d)
-        out[sym] = FnoInstrument(sym, lots.get(sym, 0), tuple(sorted(monthly.values())))
+        months = tuple(sorted(monthly.values()))
+        near = next((lots[(sym, m)] for m in months if (sym, m) in lots), 0)
+        if not near:  # weekly-only lot rows: fall back to the nearest expiry that has one
+            near = next((lots[(sym, d)] for d in sorted(dates) if (sym, d) in lots), 0)
+        out[sym] = FnoInstrument(sym, near, months)
     return out
 
 

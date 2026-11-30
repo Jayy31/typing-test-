@@ -427,3 +427,21 @@ def test_no_order_code_anywhere() -> None:
     assert (
         '"Auth"' not in src.split("def login")[0] and src.count('"Auth"') == 1
     )  # login step 2 only
+
+
+def test_fo_master_lot_is_the_nearest_months_after_a_revision() -> None:
+    """NSE lot revision: the far month carries the new lot; file order must not matter."""
+    rows = [
+        (date(2026, 12, 29), "CE", 300),  # new lot listed first
+        (date(2026, 11, 24), "CE", 625),  # current month keeps the old lot
+        (date(2026, 12, 29), "PE", 300),
+    ]
+    csv_text = (
+        "pSymbol,pExchSeg,pTrdSymbol,pSymbolName,pOptionType,lLotSize,lExpiryDate\n"
+        + "\n".join(
+            f"{i},nse_fo,X,CHOLAFIN,{t},{lot},{fo_epoch(d)}" for i, (d, t, lot) in enumerate(rows)
+        )
+    )
+    assert parse_fo_master(csv_text, {"CHOLAFIN"})["CHOLAFIN"].lot_size == 625
+    reversed_text = csv_text.split("\n")[0] + "\n" + "\n".join(reversed(csv_text.split("\n")[1:]))
+    assert parse_fo_master(reversed_text, {"CHOLAFIN"})["CHOLAFIN"].lot_size == 625

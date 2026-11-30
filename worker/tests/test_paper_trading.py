@@ -87,9 +87,13 @@ def test_entry_then_targets_then_trailing_exit(engine: Engine) -> None:
         assert s.get(Signal, sig.id).status == "CONVERTED_TO_TRADE"  # type: ignore[union-attr]
         assert [e.event for e in s.scalars(select(TradeEvent))] == ["ENTRY"]
     # stock rallies a little: premium crosses T1 (the stop moves to entry)
-    src.spot = 4030.0
-    trading_cycle(engine, src, now + timedelta(minutes=30))
-    tr = trade(engine)
+    # (step up in small moves so the test does not depend on how far today's expiry is)
+    for spot in range(4002, 4100, 2):
+        src.spot = float(spot)
+        trading_cycle(engine, src, now + timedelta(minutes=30))
+        tr = trade(engine)
+        if tr.state_json and tr.state_json["targets_hit"]:
+            break
     assert tr.status == "OPEN" and tr.state_json and tr.state_json["targets_hit"] == 1
     assert tr.state_json["stop"] == pytest.approx(tr.entry_premium)
     # stock slips back (still above the pre-news stock stop at 3990): breakeven stop closes the rest
