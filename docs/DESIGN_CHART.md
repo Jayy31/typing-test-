@@ -101,7 +101,18 @@ Liquidity and lot cost to be checked on the server before use.
 - Consumer/Retail (2): TITAN TRENT
 - Infra/Conglomerate (1): ADANIENT
 
+## 12. Sizing **[decided: risk-based]**
+- Each trade risks at most `MAX_LOSS_PER_TRADE_INR` (config, suggested default Rs 15,000) at the
+  premium stop (-50%): lots = floor(max loss / (premium x lot size x 0.5)), whole lots only, capped at 3.
+- If even 1 lot exceeds the limit, the trade still takes 1 lot (paper) and is flagged `over_risk`, so
+  results can be reported with and without those trades.
+- Lot cost and rupee risk are stored on every trade; results reported in % and Rs, by lot-cost band.
+
+## 13. Same stock in several books **[decided: allowed]**
+- A chart trade and a news trade may be open on the same stock at the same time; one trade per stock
+  per book still applies.
+- Combined exposure per stock is shown in the portfolio view; trades are never merged.
+
 ## Open questions
 - Exact setup definitions and parameter ranges (to keep the number of variants small).
-- Risk-based sizing (fixed max loss per trade in whole lots) vs fixed 3 lots.
-- Whether the chart books share the one-trade-per-stock rule with the news book.
+- The max-loss figure (default Rs 15,000 suggested).
